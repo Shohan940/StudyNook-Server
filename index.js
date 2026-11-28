@@ -50,6 +50,31 @@ async function connectToMongoDB() {
       res.send(result);
     });
 
+    app.patch("/rooms/:id", async (req, res) => {
+      const { id } = req.params;
+      const updatedRoom = req.body;
+
+      const result = await myCllections.updateOne(
+        {
+          _id: new ObjectId(id),
+          "owner.userId": updatedRoom.owner.userId,
+        },
+        {
+          $set: {
+            name: updatedRoom.name,
+            price: updatedRoom.price,
+            floor: updatedRoom.floor,
+            capacity: updatedRoom.capacity,
+            image: updatedRoom.image,
+            description: updatedRoom.description,
+            amenities: updatedRoom.amenities,
+          },
+        },
+      );
+
+      res.send({ success: result.modifiedCount > 0 });
+    });
+
     app.post("/bookings", async (req, res) => {
       const { roomId, userId, bookingDate, startTime, duration } = req.body;
 
@@ -101,6 +126,18 @@ async function connectToMongoDB() {
       await bookingsCollection.insertOne(booking);
 
       res.send({ success: true });
+    });
+
+    app.delete("/rooms/:id", async (req, res) => {
+      const { id } = req.params;
+      const { userId } = req.body;
+
+      const result = await myCllections.deleteOne({
+        _id: new ObjectId(id),
+        "owner.userId": userId,
+      });
+
+      res.send({ success: result.deletedCount > 0 });
     });
 
     app.get("/my-bookings/:userId", async (req, res) => {
