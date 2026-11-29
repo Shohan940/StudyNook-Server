@@ -209,7 +209,7 @@ async function connectToMongoDB() {
 connectToMongoDB();
 
 app.get("/", (req, res) => {
-  res.send("Hello World!");
+  res.send("Hello Sohan!");
 });
 
 app.listen(port, () => {
