@@ -4,11 +4,40 @@ require("dotenv").config();
 const { MongoClient, ObjectId } = require("mongodb");
 const cors = require("cors");
 
+const jose = require("jose-cjs");
+const { jwtVerify, createRemoteJWKSet } = require("jose-cjs");
+
 const app = express();
 const port = process.env.PORT || 8000;
 
 app.use(cors());
 app.use(express.json());
+
+const verifyToken = async (req, res, next) => {
+  const { authorization } = req.headers;
+  const token = authorization?.split(" ")[1];
+  console.log(token);
+  if (!token) {
+    return res.status(401).json({ message: "Unauthorization sohan" });
+  }
+  try {
+    const JWKS = createRemoteJWKSet(
+      new URL(`${process.env.CLIENT_SIDE_URL}/api/auth/jwks`),
+    );
+    const { payload } = await jwtVerify(token, JWKS);
+    // console.log("Token Verified Successfully!");
+    // console.log("User Payload:", payload);
+    console.log("JWT Payload:", payload);
+    req.user = payload;
+    next();
+  } catch (error) {
+    console.error("Token validation failed:", error);
+
+    return res.status(401).json({
+      message: "Unauthorized",
+    });
+  }
+};
 
 const client = new MongoClient(process.env.MONGO_DB);
 
@@ -34,7 +63,7 @@ async function connectToMongoDB() {
       res.send(result);
     });
 
-    app.post("/rooms", async (req, res) => {
+    app.post("/rooms",verifyToken, async (req, res) => {
       const newRoom = req.body;
       const result = await myCllections.insertOne(newRoom);
       res.send(result);
@@ -50,7 +79,7 @@ async function connectToMongoDB() {
       res.send(result);
     });
 
-    app.patch("/rooms/:id", async (req, res) => {
+    app.patch("/rooms/:id",verifyToken, async (req, res) => {
       const { id } = req.params;
       const updatedRoom = req.body;
 
@@ -75,7 +104,7 @@ async function connectToMongoDB() {
       res.send({ success: result.modifiedCount > 0 });
     });
 
-    app.post("/bookings", async (req, res) => {
+    app.post("/bookings",verifyToken, async (req, res) => {
       const { roomId, userId, bookingDate, startTime, duration } = req.body;
 
       const room = await myCllections.findOne({
@@ -128,7 +157,7 @@ async function connectToMongoDB() {
       res.send({ success: true });
     });
 
-    app.delete("/rooms/:id", async (req, res) => {
+    app.delete("/rooms/:id",verifyToken, async (req, res) => {
       const { id } = req.params;
       const { userId } = req.body;
 
